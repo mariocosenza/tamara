@@ -1,0 +1,74 @@
+<?xml version="1.0" ?>
+<robot name="tamara" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Modern Gazebo (gz-sim) per-link visual colors and surface friction -->
+
+  <!-- Macro for ELEGOO Rapid PLA+ matte silver-grey links -->
+  <xacro:macro name="gz_pla_link" params="link_name mu:=0.2">
+    <gazebo reference="${link_name}">
+      <mu1>${mu}</mu1>
+      <mu2>${mu}</mu2>
+      <self_collide>false</self_collide>
+      <visual>
+        <material>
+          <ambient>0.78 0.79 0.81 1.0</ambient>
+          <diffuse>0.78 0.79 0.81 1.0</diffuse>
+          <specular>0.25 0.25 0.25 1.0</specular>
+        </material>
+      </visual>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Macro for TowerPro MG996R matte black servo links -->
+  <xacro:macro name="gz_mg996r_link" params="link_name">
+    <gazebo reference="${link_name}">
+      <self_collide>false</self_collide>
+      <visual>
+        <material>
+          <ambient>0.09 0.09 0.10 1.0</ambient>
+          <diffuse>0.09 0.09 0.10 1.0</diffuse>
+          <specular>0.30 0.30 0.32 1.0</specular>
+        </material>
+      </visual>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Macro for TowerPro SG90 / Micro 9g translucent royal blue servo links -->
+  <xacro:macro name="gz_sg90_link" params="link_name">
+    <gazebo reference="${link_name}">
+      <self_collide>false</self_collide>
+      <visual>
+        <material>
+          <ambient>0.08 0.32 0.85 0.85</ambient>
+          <diffuse>0.08 0.32 0.85 0.85</diffuse>
+          <specular>0.40 0.50 0.70 1.0</specular>
+        </material>
+      </visual>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Structural PLA+ links -->
+  <xacro:gz_pla_link link_name="base_link" mu="0.4"/>
+  <xacro:gz_pla_link link_name="waist_link"/>
+  <xacro:gz_pla_link link_name="arm_01_link"/>
+  <xacro:gz_pla_link link_name="arm_02_link"/>
+  <xacro:gz_pla_link link_name="arm_03_link"/>
+  <xacro:gz_pla_link link_name="gripper_base_link"/>
+  <xacro:gz_pla_link link_name="gripper_right_gear_link"/>
+  <xacro:gz_pla_link link_name="gripper_left_gear_link"/>
+  <xacro:gz_pla_link link_name="gripper_right_jaw_link" mu="0.8"/>
+  <xacro:gz_pla_link link_name="gripper_left_jaw_link" mu="0.8"/>
+  <xacro:gz_pla_link link_name="gripper_right_bar_link"/>
+  <xacro:gz_pla_link link_name="gripper_left_bar_link"/>
+
+  <!-- MG996R motors (matte black, 55 g each) -->
+  <xacro:gz_mg996r_link link_name="waist_servo_mg996r_link"/>
+  <xacro:gz_mg996r_link link_name="shoulder_servo_mg996r_link"/>
+  <xacro:gz_mg996r_link link_name="elbow_servo_mg996r_link"/>
+
+  <!-- SG90 / Micro 9g motors (translucent royal blue, 9 g each) -->
+  <xacro:gz_sg90_link link_name="wrist_roll_servo_sg90_link"/>
+  <xacro:gz_sg90_link link_name="wrist_pitch_servo_sg90_link"/>
+  <xacro:gz_sg90_link link_name="gripper_servo_sg90_link"/>
+
+</robot>

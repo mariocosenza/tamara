@@ -1,10 +1,22 @@
+# ROS 2 / colcon workspace artifacts
+build/
+install/
+log/
+
 # Python-generated files
 __pycache__/
-*.py[oc]
-build/
+*.py[cod]
+*$py.class
 dist/
 wheels/
-*.egg-info
+*.egg-info/
 
 # Virtual environments
-.venv
+.venv/
+venv/
+
+# Editor / IDE files
+.vscode/
+*.swp
+*~
+.DS_Store

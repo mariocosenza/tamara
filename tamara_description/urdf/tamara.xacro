@@ -1,0 +1,574 @@
+<?xml version="1.0" ?>
+<robot name="tamara" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="materials.xacro" />
+  <xacro:include filename="tamara.ros2_control.xacro" />
+  <xacro:include filename="tamara.gazebo" />
+
+  <!--
+    Inertial properties computed from STL mesh geometry:
+      - 3D-printed structural/gripper parts ONLY: ELEGOO Rapid PLA+
+        (1.22 g/cm^3 solid) at 15% infill with 0.8 mm shell (2 walls @ 0.4 mm)
+      - Commercial off-the-shelf (bought, NOT 3D-printed) servo motors modeled
+        as dedicated links with real manufacturer datasheet masses & colors:
+          * TowerPro MG996R (metal gear, ABS):  0.055 kg (55 g), matte black
+          * TowerPro SG90 / Micro 9g (PC):      0.009 kg ( 9 g), translucent blue
+
+    All servo joints are bounded to <= 180 deg (<= pi rad) and verified
+    against 3D STL meshes to prevent self-clipping.
+  -->
+
+  <!-- Massless root link to satisfy KDL root-link inertia requirements -->
+  <link name="base_footprint"/>
+
+  <!--
+    Rotate Fusion 360 Y-up CAD coordinates (+pi/2 around X) to ROS Z-up and
+    yaw by +0.579737 rad (+33.22 deg) around Z so base_link and the arm face
+    straight along ROS +X (REP-103).
+  -->
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="1.57079632679 0 0.579737"/>
+  </joint>
+
+  <!-- Base chassis (ELEGOO Rapid PLA+ 15% infill) -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.006910 0.023486 0.064951" rpy="0 0 0"/>
+      <mass value="0.236475"/>
+      <inertia ixx="0.00079036" iyy="0.00158957" izz="0.00092969"
+               ixy="-0.00002606" ixz="-0.00025180" iyz="-0.00002740"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Waist motor: TowerPro MG996R (55 g) mounted inside base_link -->
+  <joint name="waist_servo_mount_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="waist_servo_mg996r_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="waist_servo_mg996r_link">
+    <inertial>
+      <origin xyz="0.048918 0.029567 0.098267" rpy="0 0 0"/>
+      <mass value="0.055000"/>
+      <inertia ixx="0.00001134" iyy="0.00000979" izz="0.00001372"
+               ixy="0.00000037" ixz="-0.00000279" iyz="0.00000024"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_mg996r_3_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="mg996r_black"/>
+    </visual>
+  </link>
+
+  <!-- Waist (base yaw): -90 deg to +90 deg (180 deg total) -->
+  <joint name="waist_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="waist_link"/>
+    <origin xyz="0.040800 0.056600 0.092900" rpy="0 0 0"/>
+    <axis xyz="0.000000 1.000000 0.000000"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.5" velocity="2.0"/>
+    <dynamics damping="0.05" friction="0.05"/>
+  </joint>
+
+  <link name="waist_link">
+    <inertial>
+      <origin xyz="0.003666 0.016551 -0.003325" rpy="0 0 0"/>
+      <mass value="0.042304"/>
+      <inertia ixx="0.00003455" iyy="0.00004152" izz="0.00003704"
+               ixy="-0.00000538" ixz="-0.00000163" iyz="0.00000145"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.040800 -0.056600 -0.092900" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/waist_link_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.040800 -0.056600 -0.092900" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/waist_link_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Shoulder motor: TowerPro MG996R (55 g) mounted on waist_link -->
+  <joint name="shoulder_servo_mount_joint" type="fixed">
+    <parent link="waist_link"/>
+    <child link="shoulder_servo_mg996r_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="shoulder_servo_mg996r_link">
+    <inertial>
+      <origin xyz="0.021473 0.033962 -0.020434" rpy="0 0 0"/>
+      <mass value="0.055000"/>
+      <inertia ixx="0.00001200" iyy="0.00001253" izz="0.00001032"
+               ixy="-0.00000237" ixz="0.00000113" iyz="-0.00000192"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.040800 -0.056600 -0.092900" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_mg996r_3_2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="mg996r_black"/>
+    </visual>
+  </link>
+
+  <!-- Shoulder pitch: -60 deg to +70 deg (130 deg total; prevents waist/base clipping) -->
+  <joint name="shoulder_joint" type="revolute">
+    <parent link="waist_link"/>
+    <child link="arm_01_link"/>
+    <origin xyz="0.012500 0.040900 0.006000" rpy="0 0 0"/>
+    <axis xyz="-0.547804 0.000000 0.836607"/>
+    <limit lower="-1.0472" upper="1.2217" effort="1.5" velocity="2.0"/>
+    <dynamics damping="0.05" friction="0.05"/>
+  </joint>
+
+  <link name="arm_01_link">
+    <inertial>
+      <origin xyz="-0.014050 0.057381 0.000109" rpy="0 0 0"/>
+      <mass value="0.029843"/>
+      <inertia ixx="0.00005055" iyy="0.00000598" izz="0.00005211"
+               ixy="0.00000729" ixz="-0.00000183" iyz="0.00000483"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.053300 -0.097500 -0.098900" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_01_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.053300 -0.097500 -0.098900" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_01_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Elbow pitch: -20 deg to +130 deg (150 deg total; prevents arm_01/waist clipping) -->
+  <joint name="elbow_joint" type="revolute">
+    <parent link="arm_01_link"/>
+    <child link="arm_02_link"/>
+    <origin xyz="-0.019800 0.117600 -0.012900" rpy="0 0 0"/>
+    <axis xyz="-0.547804 0.000000 0.836607"/>
+    <limit lower="-0.3491" upper="2.2689" effort="1.5" velocity="2.0"/>
+    <dynamics damping="0.05" friction="0.05"/>
+  </joint>
+
+  <link name="arm_02_link">
+    <inertial>
+      <origin xyz="0.038612 -0.002173 0.012514" rpy="0 0 0"/>
+      <mass value="0.025020"/>
+      <inertia ixx="0.00001181" iyy="0.00002709" izz="0.00002183"
+               ixy="0.00000116" ixz="-0.00001103" iyz="0.00000074"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.033500 -0.215100 -0.086000" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_02_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.033500 -0.215100 -0.086000" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_02_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Elbow motor: TowerPro MG996R (55 g) mounted inside arm_02_link -->
+  <joint name="elbow_servo_mount_joint" type="fixed">
+    <parent link="arm_02_link"/>
+    <child link="elbow_servo_mg996r_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="elbow_servo_mg996r_link">
+    <inertial>
+      <origin xyz="0.022909 -0.000601 -0.017362" rpy="0 0 0"/>
+      <mass value="0.055000"/>
+      <inertia ixx="0.00000919" iyy="0.00001554" izz="0.00001011"
+               ixy="0.00000033" ixz="0.00000006" iyz="0.00000018"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.033500 -0.215100 -0.086000" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_mg996r_3_3.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="mg996r_black"/>
+    </visual>
+  </link>
+
+  <!-- Wrist roll motor: TowerPro SG90 / Micro 9g (9 g) mounted on arm_02_link -->
+  <joint name="wrist_roll_servo_mount_joint" type="fixed">
+    <parent link="arm_02_link"/>
+    <child link="wrist_roll_servo_sg90_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wrist_roll_servo_sg90_link">
+    <inertial>
+      <origin xyz="0.067820 -0.005016 0.031470" rpy="0 0 0"/>
+      <mass value="0.009000"/>
+      <inertia ixx="0.00000065" iyy="0.00000057" izz="0.00000079"
+               ixy="0.00000004" ixz="-0.00000016" iyz="0.00000003"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.033500 -0.215100 -0.086000" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_micro_9g_3_2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="sg90_blue"/>
+    </visual>
+  </link>
+
+  <!-- Wrist roll: -90 deg to +90 deg (180 deg total) -->
+  <joint name="wrist_roll_joint" type="revolute">
+    <parent link="arm_02_link"/>
+    <child link="arm_03_link"/>
+    <origin xyz="0.082100 -0.010800 0.040800" rpy="0 0 0"/>
+    <axis xyz="0.835122 -0.059702 0.546815"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.5" velocity="2.5"/>
+    <dynamics damping="0.02" friction="0.02"/>
+  </joint>
+
+  <link name="arm_03_link">
+    <inertial>
+      <origin xyz="0.012036 0.004136 0.014811" rpy="0 0 0"/>
+      <mass value="0.009272"/>
+      <inertia ixx="0.00000218" iyy="0.00000220" izz="0.00000211"
+               ixy="0.00000002" ixz="-0.00000075" iyz="0.00000005"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.115600 -0.204300 -0.126800" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_03_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.115600 -0.204300 -0.126800" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/arm_03_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Wrist pitch motor: TowerPro SG90 / Micro 9g (9 g) mounted on arm_03_link -->
+  <joint name="wrist_pitch_servo_mount_joint" type="fixed">
+    <parent link="arm_03_link"/>
+    <child link="wrist_pitch_servo_sg90_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wrist_pitch_servo_sg90_link">
+    <inertial>
+      <origin xyz="0.020630 0.003679 0.011740" rpy="0 0 0"/>
+      <mass value="0.009000"/>
+      <inertia ixx="0.00000061" iyy="0.00000089" izz="0.00000051"
+               ixy="0.00000002" ixz="0.00000000" iyz="0.00000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.115600 -0.204300 -0.126800" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_micro_9g_3_3.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="sg90_blue"/>
+    </visual>
+  </link>
+
+  <!-- Wrist pitch: -70 deg to +90 deg (160 deg total; prevents arm_02/arm_03 clipping) -->
+  <joint name="wrist_pitch_joint" type="revolute">
+    <parent link="arm_03_link"/>
+    <child link="gripper_base_link"/>
+    <origin xyz="0.014900 0.003600 0.028800" rpy="0 0 0"/>
+    <axis xyz="-0.552363 0.009999 0.833544"/>
+    <limit lower="-1.2217" upper="1.5708" effort="0.5" velocity="2.5"/>
+    <dynamics damping="0.02" friction="0.02"/>
+  </joint>
+
+  <link name="gripper_base_link">
+    <inertial>
+      <origin xyz="0.018289 -0.014286 0.008719" rpy="0 0 0"/>
+      <mass value="0.009396"/>
+      <inertia ixx="0.00000256" iyy="0.00000368" izz="0.00000447"
+               ixy="0.00000178" ixz="-0.00000049" iyz="0.00000056"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.130500 -0.207900 -0.155600" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_base_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.130500 -0.207900 -0.155600" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_base_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Gripper motor: TowerPro SG90 / Micro 9g (9 g) mounted on gripper_base_link -->
+  <joint name="gripper_servo_mount_joint" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_servo_sg90_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="gripper_servo_sg90_link">
+    <inertial>
+      <origin xyz="0.027417 -0.030711 0.000472" rpy="0 0 0"/>
+      <mass value="0.009000"/>
+      <inertia ixx="0.00000062" iyy="0.00000075" izz="0.00000064"
+               ixy="-0.00000016" ixz="0.00000006" iyz="-0.00000007"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.130500 -0.207900 -0.155600" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/servo_micro_9g_3_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="sg90_blue"/>
+    </visual>
+  </link>
+
+  <!--
+    4-bar parallel gripper driven by a single servo (gripper_servo_sg90_link) on
+    the right gear (gripper_gear_1_1). Meshed left gear, both jaws, and all four
+    31.0 mm stabilizer bars are coupled via <mimic> so both jaws move together
+    while staying strictly parallel:
+      -0.5585 rad (-32 deg): closed (~1.1 mm jaw gap, zero jaw-to-jaw clipping)
+       0.0000 rad (  0 deg): neutral CAD opening (33.3 mm jaw gap)
+      +0.9599 rad (+55 deg): max parallel opening (59.6 mm jaw gap)
+  -->
+
+  <!-- Actuated right gear (sole gripper motor) -->
+  <joint name="gripper_joint" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_right_gear_link"/>
+    <origin xyz="0.044107 -0.016922 0.005620" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.5585" upper="0.9599" effort="0.3" velocity="2.0"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+
+  <link name="gripper_right_gear_link">
+    <inertial>
+      <origin xyz="0.003594 -0.003750 0.000182" rpy="0 0 0"/>
+      <mass value="0.002213"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="0.00000014" ixz="0.00000006" iyz="-0.00000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.174607 -0.190978 -0.161220" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_gear_1_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.174607 -0.190978 -0.161220" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_gear_1_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Right parallel jaw (counter-rotates on gear pin to remain parallel) -->
+  <joint name="gripper_right_jaw_joint" type="revolute">
+    <parent link="gripper_right_gear_link"/>
+    <child link="gripper_right_jaw_link"/>
+    <origin xyz="0.023261 -0.019617 -0.005924" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.9599" upper="0.5585" effort="0.3" velocity="2.0"/>
+    <mimic joint="gripper_joint" multiplier="-1.0" offset="0.0"/>
+    <dynamics damping="0.005" friction="0.005"/>
+  </joint>
+
+  <link name="gripper_right_jaw_link">
+    <inertial>
+      <origin xyz="0.005595 -0.024038 0.013133" rpy="0 0 0"/>
+      <mass value="0.003212"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="0.00000032" ixz="-0.00000020" iyz="0.00000036"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.197868 -0.171361 -0.155296" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_jaw_2_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.197868 -0.171361 -0.155296" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_jaw_2_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Right 4-bar parallel stabilizer links (top + bottom bars) -->
+  <joint name="gripper_right_bar_joint" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_right_bar_link"/>
+    <origin xyz="0.041136 -0.040098 0.015714" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.5585" upper="0.9599" effort="0.3" velocity="2.0"/>
+    <mimic joint="gripper_joint" multiplier="1.0" offset="0.0"/>
+    <dynamics damping="0.005" friction="0.005"/>
+  </joint>
+
+  <link name="gripper_right_bar_link">
+    <inertial>
+      <origin xyz="0.015664 -0.005816 -0.000344" rpy="0 0 0"/>
+      <mass value="0.001688"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="0.00000007" ixz="0.00000001" iyz="-0.00000004"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.171636 -0.167802 -0.171314" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/grip_link_4_2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.171636 -0.167802 -0.171314" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/grip_link_4_3.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+  </link>
+
+  <!-- Passive meshed left gear (driven in opposite direction by right gear) -->
+  <joint name="gripper_left_gear_joint" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_left_gear_link"/>
+    <origin xyz="0.028007 -0.016559 0.029887" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.9599" upper="0.5585" effort="0.3" velocity="2.0"/>
+    <mimic joint="gripper_joint" multiplier="-1.0" offset="0.0"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+
+  <link name="gripper_left_gear_link">
+    <inertial>
+      <origin xyz="0.001764 -0.003718 0.002955" rpy="0 0 0"/>
+      <mass value="0.002186"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="0.00000004" ixz="0.00000000" iyz="0.00000013"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.158507 -0.191341 -0.185487" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_gear_2_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.158507 -0.191341 -0.185487" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_gear_2_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Left parallel jaw (counter-rotates on left gear pin to remain parallel) -->
+  <joint name="gripper_left_jaw_joint" type="revolute">
+    <parent link="gripper_left_gear_link"/>
+    <child link="gripper_left_jaw_link"/>
+    <origin xyz="0.003690 -0.019389 0.023905" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.5585" upper="0.9599" effort="0.3" velocity="2.0"/>
+    <mimic joint="gripper_joint" multiplier="1.0" offset="0.0"/>
+    <dynamics damping="0.005" friction="0.005"/>
+  </joint>
+
+  <link name="gripper_left_jaw_link">
+    <inertial>
+      <origin xyz="0.013622 -0.024198 0.000999" rpy="0 0 0"/>
+      <mass value="0.003212"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="0.00000044" ixz="-0.00000013" iyz="0.00000018"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.162197 -0.171952 -0.209392" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_jaw_2_2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.162197 -0.171952 -0.209392" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/gripper_jaw_2_2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Left 4-bar parallel stabilizer links (top + bottom bars) -->
+  <joint name="gripper_left_bar_joint" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_left_bar_link"/>
+    <origin xyz="0.035622 -0.039996 0.024056" rpy="0 0 0"/>
+    <axis xyz="0.645413 0.638913 0.418608"/>
+    <limit lower="-0.9599" upper="0.5585" effort="0.3" velocity="2.0"/>
+    <mimic joint="gripper_joint" multiplier="-1.0" offset="0.0"/>
+    <dynamics damping="0.005" friction="0.005"/>
+  </joint>
+
+  <link name="gripper_left_bar_link">
+    <inertial>
+      <origin xyz="0.005877 -0.005700 0.014570" rpy="0 0 0"/>
+      <mass value="0.001688"/>
+      <inertia ixx="0.00000100" iyy="0.00000100" izz="0.00000100"
+               ixy="-0.00000001" ixz="-0.00000004" iyz="0.00000008"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.166122 -0.167904 -0.179656" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/grip_link_4_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.166122 -0.167904 -0.179656" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tamara_description/meshes/grip_link_4_4.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pla_silver"/>
+    </visual>
+  </link>
+
+  <!-- Tool center point (TCP) frame between the gripper jaws -->
+  <joint name="tool0_joint" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="tool0"/>
+    <origin xyz="0.074200 -0.082200 0.043900" rpy="0 0 0"/>
+  </joint>
+
+  <link name="tool0"/>
+
+</robot>
